@@ -6,8 +6,8 @@ or voice design, for use with local AI setups (built for the
 client).
 
 It wraps [omnivoice.cpp](https://github.com/ServeurpersoCom/omnivoice.cpp)
-(ServeurpersoCom, MIT license - see `LICENSE`) with a tiny FastAPI service
-and a one-click launcher. Models run fully offline on your own machine.
+(ServeurpersoCom, MIT license - see `bridge/LICENSE`) with a tiny FastAPI
+service and a one-click launcher. Models run fully offline on your own machine.
 
 - Voice cloning from a `.wav` + matching transcript `.txt`
 - Voice design from attribute keywords (`female, moderate pitch, british accent`)
@@ -138,3 +138,6 @@ the install root or let `install.bat` fetch them.
   ServeurpersoCom (MIT)
 - [OmniVoice](https://github.com/k2-fsa/OmniVoice) - k2-fsa (original model)
 - OmniVoice-GGUF models - Serveurperso on Hugging Face (CC-BY-NC-4.0)
+
+Bridge code license: MIT - see `LICENSE` (root). Engine license:
+MIT - see `bridge/LICENSE`.

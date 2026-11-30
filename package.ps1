@@ -44,14 +44,13 @@ foreach ($b in $backends) {
 
     # 1. Root entry points
     New-Item -ItemType Directory -Path $dest | Out-Null
-    foreach ($f in @("install.bat", "run_server.bat")) { Copy-Item (Join-Path $root $f) $dest }
+    foreach ($f in @("install.bat", "run_server.bat", "LICENSE")) { Copy-Item (Join-Path $root $f) $dest }
     if (Test-Path (Join-Path $root "README.md")) { Copy-Item (Join-Path $root "README.md") $dest }
 
     # 2. Bridge payload: server.py + diagnostics + upstream license
     $bridge = Join-Path $dest "bridge"
     New-Item -ItemType Directory -Path $bridge | Out-Null
-    foreach ($f in @("server.py", "test_api.bat")) { Copy-Item (Join-Path $root $f) $bridge }
-    if (Test-Path (Join-Path $cpp "LICENSE")) { Copy-Item (Join-Path $cpp "LICENSE") $bridge }
+    foreach ($f in @("server.py", "test_api.bat", "LICENSE")) { Copy-Item (Join-Path $root "bridge\$f") $bridge }
 
     # 3. Engine tree, mirroring the repo: omnivoice.cpp\build\Release
     $relDir = Join-Path $dest "omnivoice.cpp\build\Release"
