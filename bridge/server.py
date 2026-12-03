@@ -1,5 +1,7 @@
 import subprocess
 import os
+import io
+import re
 import time
 import struct
 from fastapi import FastAPI, HTTPException
@@ -37,6 +39,12 @@ def wav_duration_seconds(path):
 _CHARS_PER_SEC = 14.0
 _WORDS_PER_SEC = 2.6
 _MIN_DURATION = 0.5
+
+# The engine reports generation progress via "[MaskGIT-Step] n/m" lines and
+# "[MaskGIT] [bar] n/m" updates; those render as one updating "Progress" line.
+# All other engine output is captured for failure reporting but not logged.
+_MASKGIT_PROGRESS_RE = re.compile(r"\[MaskGIT(?:-Step)?\]\s*(?:\[[#-]+\])?\s*(\d+)\s*/\s*(\d+)")
+_PROGRESS_BAR_WIDTH = 20
 
 
 def estimate_natural_seconds(text):
@@ -228,11 +236,39 @@ def generate_speech(request: SpeechRequest):
 
     try:
         start = time.time()
-        # We process purely via absolute paths, eliminating directory confusion
+        # We process purely via absolute paths, eliminating directory confusion.
+        # The engine's output is streamed live so generation progress shows up
+        # in the server console instead of being held until the run ends.
         with open(temp_prompt_path, "r", encoding="utf-8") as infile:
-            result = subprocess.run(cmd, stdin=infile, capture_output=True, check=True)
-        
+            proc = subprocess.Popen(cmd, stdin=infile,
+                                    stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+        engine_log = []
+        stream = io.TextIOWrapper(proc.stdout, encoding="utf-8",
+                                  errors="backslashreplace")
+        in_progress = False
+        for line in stream:
+            text = line.strip()
+            if not text:
+                continue
+            step_match = _MASKGIT_PROGRESS_RE.search(text)
+            if step_match:
+                step, total = int(step_match.group(1)), int(step_match.group(2))
+                filled = int(round(_PROGRESS_BAR_WIDTH * step / float(total))) if total else _PROGRESS_BAR_WIDTH
+                bar = "#" * filled + "-" * (_PROGRESS_BAR_WIDTH - filled)
+                print(f"\r[OmniVoice] Progress [{bar}] {step}/{total} ",
+                      end="", flush=True)
+                in_progress = True
+                continue
+            engine_log.append(text)
+        if in_progress:
+            print(flush=True)
+        stream.close()
+        proc.wait()
         elapsed = time.time() - start
+        if proc.returncode != 0:
+            raise subprocess.CalledProcessError(
+                proc.returncode, cmd,
+                stderr="\n".join(engine_log).encode("utf-8", "backslashreplace"))
         if os.path.exists(OUTPUT_FILE):
             size_kb = os.path.getsize(OUTPUT_FILE) / 1024.0
             audio_len = wav_duration_seconds(OUTPUT_FILE)
